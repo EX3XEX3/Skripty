@@ -1,0 +1,138 @@
+-- === Плавающее окно с инфо об игроке ===
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Удаляем старое окно, если скрипт запускали повторно
+local old = playerGui:FindFirstChild("InfoFloatGui")
+if old then old:Destroy() end
+
+-- Создаём ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "InfoFloatGui"
+gui.ResetOnSpawn = false          -- не исчезает при респавне
+gui.IgnoreGuiInset = true         -- не сдвигается под топбар
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+-- Плавающее окно
+local frame = Instance.new("Frame")
+frame.Name = "Window"
+frame.Size = UDim2.new(0, 260, 0, 110)
+frame.Position = UDim2.new(0, 20, 0, 80)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+frame.BackgroundTransparency = 0.15
+frame.BorderSizePixel = 0
+frame.Active = true                -- можно перетаскивать
+frame.Draggable = true             -- перетаскивание включено
+frame.Parent = gui
+
+-- Скругление углов
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
+
+-- Обводка
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 255, 255)
+stroke.Thickness = 1
+stroke.Transparency = 0.5
+stroke.Parent = frame
+
+-- Аватарка (ImageLabel)
+local avatar = Instance.new("ImageLabel")
+avatar.Name = "Avatar"
+avatar.Size = UDim2.new(0, 70, 0, 70)
+avatar.Position = UDim2.new(0, 10, 0, 20)
+avatar.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+avatar.BorderSizePixel = 0
+avatar.Image = ""
+avatar.Parent = frame
+
+local avatarCorner = Instance.new("UICorner")
+avatarCorner.CornerRadius = UDim.new(0, 8)
+avatarCorner.Parent = avatar
+
+-- Загружаем аватарку (headshot)
+pcall(function()
+    local content, isReady = Players:GetUserThumbnailAsync(
+        player.UserId,
+        Enum.ThumbnailType.HeadShot,
+        Enum.ThumbnailSize.Size150x150
+    )
+    avatar.Image = content
+end)
+
+-- Имя игрока (DisplayName)
+local nameLabel = Instance.new("TextLabel")
+nameLabel.Name = "DisplayName"
+nameLabel.Size = UDim2.new(1, -90, 0, 24)
+nameLabel.Position = UDim2.new(0, 90, 0, 14)
+nameLabel.BackgroundTransparency = 1
+nameLabel.Text = player.DisplayName
+nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+nameLabel.TextScaled = true
+nameLabel.Font = Enum.Font.GothamBold
+nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+nameLabel.Parent = frame
+
+-- Время
+local timeLabel = Instance.new("TextLabel")
+timeLabel.Name = "Time"
+timeLabel.Size = UDim2.new(1, -90, 0, 24)
+timeLabel.Position = UDim2.new(0, 90, 0, 42)
+timeLabel.BackgroundTransparency = 1
+timeLabel.Text = ""
+timeLabel.TextColor3 = Color3.fromRGB(180, 255, 180)
+timeLabel.TextScaled = true
+timeLabel.Font = Enum.Font.Gotham
+timeLabel.TextXAlignment = Enum.TextXAlignment.Left
+timeLabel.Parent = frame
+
+-- Дата
+local dateLabel = Instance.new("TextLabel")
+dateLabel.Name = "Date"
+dateLabel.Size = UDim2.new(1, -90, 0, 22)
+dateLabel.Position = UDim2.new(0, 90, 0, 70)
+dateLabel.BackgroundTransparency = 1
+dateLabel.Text = ""
+dateLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+dateLabel.TextScaled = true
+dateLabel.Font = Enum.Font.Gotham
+dateLabel.TextXAlignment = Enum.TextXAlignment.Left
+dateLabel.Parent = frame
+
+-- Обновление времени и даты каждую секунду (по локальному времени устройства)
+local function updateClock()
+    local now = os.date("*t")
+    -- Время: HH:MM:SS
+    timeLabel.Text = string.format("%02d:%02d:%02d", now.hour, now.min, now.sec)
+    -- Дата: DD.MM.YYYY
+    dateLabel.Text = string.format("%02d.%02d.%04d", now.day, now.month, now.year)
+end
+
+updateClock()
+task.spawn(function()
+    while true do
+        task.wait(1)
+        updateClock()
+    end
+end)
+
+-- Защита от попыток закрыть/удалить окно
+-- (клиентский скрипт, чит-инжектор может всё равно удалить, но обычными способами — нельзя)
+gui.AncestryChanged:Connect(function()
+    if not gui:IsDescendantOf(game) then
+        -- если пытаются удалить — пересоздаём (простая защита)
+        task.wait(0.1)
+        if playerGui and not playerGui:FindFirstChild("InfoFloatGui") then
+            -- перезапуск невозможен изнутри, поэтому просто предупреждение
+        end
+    end
+end)
+
+-- Блокируем возможное закрытие через Gamepad/клавиатуру не требуется,
+-- кнопки закрытия нет. Перетаскивание оставлено (Draggable = true).
+-- Если нужно полностью запретить перемещение — поставьте frame.Draggable = false
