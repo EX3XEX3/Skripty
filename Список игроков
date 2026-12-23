@@ -1,0 +1,240 @@
+-- === СВ (Список игроков) — плавное обновление каждую секунду ===
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local old = playerGui:FindFirstChild("PlayerListGui")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "PlayerListGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Name = "Window"
+frame.Size = UDim2.new(0, 340, 0, 440)
+frame.Position = UDim2.new(0.5, -170, 0.5, -220)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BackgroundTransparency = 0.1
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 255, 255)
+stroke.Thickness = 1
+stroke.Transparency = 0.5
+stroke.Parent = frame
+
+-- Заголовок
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -36, 0, 26)
+title.Position = UDim2.new(0, 8, 0, 4)
+title.BackgroundTransparency = 1
+title.Text = "Список игроков"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = frame
+
+-- Кнопка сворачивания
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Size = UDim2.new(0, 26, 0, 26)
+minimizeBtn.Position = UDim2.new(1, -30, 0, 4)
+minimizeBtn.Text = "—"
+minimizeBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+minimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minimizeBtn.Font = Enum.Font.GothamBold
+minimizeBtn.TextSize = 16
+minimizeBtn.Parent = frame
+
+local minCorner = Instance.new("UICorner")
+minCorner.CornerRadius = UDim.new(0, 6)
+minCorner.Parent = minimizeBtn
+
+-- Количество игроков
+local countLabel = Instance.new("TextLabel")
+countLabel.Size = UDim2.new(1, -16, 0, 20)
+countLabel.Position = UDim2.new(0, 8, 0, 30)
+countLabel.BackgroundTransparency = 1
+countLabel.Text = "Игроков: ..."
+countLabel.TextColor3 = Color3.fromRGB(120, 255, 120)
+countLabel.Font = Enum.Font.Gotham
+countLabel.TextSize = 13
+countLabel.TextXAlignment = Enum.TextXAlignment.Left
+countLabel.Parent = frame
+
+-- Список игроков
+local listFrame = Instance.new("ScrollingFrame")
+listFrame.Size = UDim2.new(1, -16, 1, -58)
+listFrame.Position = UDim2.new(0, 8, 0, 52)
+listFrame.BackgroundTransparency = 1
+listFrame.ScrollBarThickness = 6
+listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+listFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+listFrame.Parent = frame
+
+-- Сворачивание
+local minimized = false
+local function setMinimized(state)
+    minimized = state
+    if minimized then
+        countLabel.Visible = false
+        listFrame.Visible = false
+        frame.Size = UDim2.new(0, 340, 0, 34)
+        minimizeBtn.Text = "+"
+    else
+        countLabel.Visible = true
+        listFrame.Visible = true
+        frame.Size = UDim2.new(0, 340, 0, 440)
+        minimizeBtn.Text = "—"
+    end
+end
+
+minimizeBtn.MouseButton1Click:Connect(function()
+    setMinimized(not minimized)
+end)
+
+-- Кэш строк и аватарок
+local rowsByPlayer = {}   -- [Player] = {row=Frame, display=TextLabel, user=TextLabel, avatar=ImageLabel}
+local avatarCache = {}    -- [UserId] = string
+
+local function getAvatar(userId)
+    if avatarCache[userId] then
+        return avatarCache[userId]
+    end
+    local ok, content = pcall(function()
+        return Players:GetUserThumbnailAsync(
+            userId,
+            Enum.ThumbnailType.HeadShot,
+            Enum.ThumbnailSize.Size150x150
+        )
+    end)
+    if ok and content then
+        avatarCache[userId] = content
+        return content
+    end
+    return ""
+end
+
+-- Создать строку для игрока
+local function createRow(playerObj, order)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -8, 0, 52)
+    row.Position = UDim2.new(0, 0, 0, (order - 1) * 56)
+    row.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    row.BorderSizePixel = 0
+    row.LayoutOrder = order
+    row.Parent = listFrame
+
+    local rowCorner = Instance.new("UICorner")
+    rowCorner.CornerRadius = UDim.new(0, 6)
+    rowCorner.Parent = row
+
+    local avatar = Instance.new("ImageLabel")
+    avatar.Size = UDim2.new(0, 40, 0, 40)
+    avatar.Position = UDim2.new(0, 6, 0.5, -20)
+    avatar.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    avatar.BorderSizePixel = 0
+    avatar.Parent = row
+
+    local avatarCorner = Instance.new("UICorner")
+    avatarCorner.CornerRadius = UDim.new(0, 6)
+    avatarCorner.Parent = avatar
+
+    avatar.Image = getAvatar(playerObj.UserId)
+
+    local displayLabel = Instance.new("TextLabel")
+    displayLabel.Size = UDim2.new(1, -56, 0, 20)
+    displayLabel.Position = UDim2.new(0, 52, 0, 6)
+    displayLabel.BackgroundTransparency = 1
+    displayLabel.Text = playerObj.DisplayName
+    displayLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    displayLabel.Font = Enum.Font.GothamBold
+    displayLabel.TextSize = 13
+    displayLabel.TextXAlignment = Enum.TextXAlignment.Left
+    displayLabel.Parent = row
+
+    local userLabel = Instance.new("TextLabel")
+    userLabel.Size = UDim2.new(1, -56, 0, 18)
+    userLabel.Position = UDim2.new(0, 52, 0, 26)
+    userLabel.BackgroundTransparency = 1
+    userLabel.Text = "@" .. playerObj.Name
+    userLabel.TextColor3 = Color3.fromRGB(170, 170, 170)
+    userLabel.Font = Enum.Font.Gotham
+    userLabel.TextSize = 12
+    userLabel.TextXAlignment = Enum.TextXAlignment.Left
+    userLabel.Parent = row
+
+    return row
+end
+
+-- Полное сравнение: кто есть, кого нет
+local function syncList()
+    local currentPlayers = Players:GetPlayers()
+    local currentSet = {}
+    for _, plr in ipairs(currentPlayers) do
+        currentSet[plr] = true
+    end
+
+    -- Удаляем строки для ушедших
+    for plr, data in pairs(rowsByPlayer) do
+        if not currentSet[plr] then
+            data.row:Destroy()
+            rowsByPlayer[plr] = nil
+        end
+    end
+
+    -- Сортируем по DisplayName
+    table.sort(currentPlayers, function(a, b)
+        return a.DisplayName:lower() < b.DisplayName:lower()
+    end)
+
+    -- Добавляем новых и обновляем порядок
+    for order, plr in ipairs(currentPlayers) do
+        local data = rowsByPlayer[plr]
+        if not data then
+            local row = createRow(plr, order)
+            rowsByPlayer[plr] = {
+                row = row,
+                display = row:FindFirstChild("DisplayName"),
+                user = row:FindFirstChild("UserName"),
+                avatar = row:FindFirstChild("Avatar"),
+            }
+        else
+            -- Обновляем только позицию (LayoutOrder), не пересоздаём
+            data.row.LayoutOrder = order
+            data.row.Position = UDim2.new(0, 0, 0, (order - 1) * 56)
+            -- Обновляем имя на случай смены DisplayName
+            data.display.Text = plr.DisplayName
+            data.user.Text = "@" .. plr.Name
+            -- Аватарка только если ещё не загружена
+            if data.avatar.Image == "" then
+                data.avatar.Image = getAvatar(plr.UserId)
+            end
+        end
+    end
+
+    -- Счётчик
+    countLabel.Text = string.format("Игроков: %d / %d", #currentPlayers, Players.MaxPlayers)
+end
+
+-- Запуск
+syncList()
+
+-- Обновление каждую секунду (плавно, без пересоздания)
+task.spawn(function()
+    while true do
+        task.wait(1)
+        pcall(syncList)
+    end
+end)
